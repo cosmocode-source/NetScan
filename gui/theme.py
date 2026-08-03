@@ -198,7 +198,8 @@ def apply_theme(style: ttk.Style) -> None:
     )
 
     # ── Progressbar ──────────────────────────────────────────────────────────
-    style.configure("Scan.TProgressbar",
+    # Must include 'Horizontal' in the name so ttk can find the layout
+    style.configure("Scan.Horizontal.TProgressbar",
         troughcolor=C.BG_INPUT,
         background=C.ACCENT,
         bordercolor=C.BORDER,

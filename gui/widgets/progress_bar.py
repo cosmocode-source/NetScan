@@ -85,7 +85,7 @@ class ScanProgressBar(ttk.Frame):
 
         # Progress bar
         self._bar = ttk.Progressbar(
-            self, style="Scan.TProgressbar",
+            self, style="Scan.Horizontal.TProgressbar",
             mode="determinate", maximum=100, value=0)
         self._bar.pack(fill="x", pady=(0, P.XS))
 
