@@ -46,9 +46,17 @@ class ResultsTable(ttk.Frame):
         self._sort_asc: bool = True
         self._filter_text: str = ""
         self._filter_state: str = "All"
+        self._selection_callback = None
         self._build()
 
     # ── Public API ────────────────────────────────────────────────────────────
+
+    def bind_selection(self, callback) -> None:
+        """
+        Register a callback to fire when the user selects a row.
+        Signature: callback(result: ScanResult)
+        """
+        self._selection_callback = callback
 
     def clear(self) -> None:
         """Remove all rows. Called at the start of each new scan."""
@@ -168,6 +176,8 @@ class ResultsTable(ttk.Frame):
         self._context_menu.add_command(label="Copy Banner",
                                        command=self._copy_banner)
         self._tree.bind("<Button-3>", self._show_context_menu)
+        # Left-click row selection -> detail panel
+        self._tree.bind("<<TreeviewSelect>>", self._on_tree_select)
 
     # ── Filter logic ──────────────────────────────────────────────────────────
 
@@ -293,3 +303,24 @@ class ResultsTable(ttk.Frame):
         if vals and vals[4] != "—":
             self._tree.clipboard_clear()
             self._tree.clipboard_append(str(vals[4]))
+
+    def _on_tree_select(self, event=None) -> None:
+        """Fire the selection callback with the matching ScanResult."""
+        if not self._selection_callback:
+            return
+        vals = self._selected_values()
+        if not vals:
+            return
+        port = int(vals[0])
+        state = vals[2].lower()   # "OPEN" -> "open"
+        # Find matching result (port + state to avoid confusion if multiple scans)
+        for r in self._all_results:
+            if r.port == port and r.state == state:
+                self._selection_callback(r)
+                return
+        # Fallback: match by port only
+        for r in self._all_results:
+            if r.port == port:
+                self._selection_callback(r)
+                return
+

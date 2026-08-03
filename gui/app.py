@@ -35,6 +35,7 @@ from typing import List, Optional
 
 from gui.theme import C, F, P, apply_theme
 from gui.widgets.charts_panel import ChartsPanel
+from gui.widgets.detail_panel import DetailPanel
 from gui.widgets.progress_bar import ScanProgressBar
 from gui.widgets.results_table import ResultsTable
 from gui.widgets.scan_form import ScanForm
@@ -202,7 +203,14 @@ class App:
 
         # Results table (fills remaining space)
         self._results_table = ResultsTable(tab)
-        self._results_table.pack(fill="both", expand=True, padx=P.MD, pady=(0, P.SM))
+        self._results_table.pack(fill="both", expand=True, padx=P.MD, pady=(0, 0))
+        self._results_table.bind_selection(self._on_result_selected)
+
+        ttk.Separator(tab, orient="horizontal").pack(fill="x", padx=P.MD)
+
+        # Detail panel (below results table, fixed height)
+        self._detail_panel = DetailPanel(tab)
+        self._detail_panel.pack(fill="x", padx=P.MD, pady=(0, P.SM))
 
     def _build_charts_tab(self) -> None:
         self._charts_panel = ChartsPanel(self._tab_charts)
@@ -293,6 +301,7 @@ class App:
         self._stats_panel.reset()
         self._progress_bar.start_pulse(host=config["host"])
         self._charts_panel.clear()
+        self._detail_panel.clear()
 
         # Create scanner
         self._result_queue = queue.Queue()
@@ -327,6 +336,10 @@ class App:
         if self._session:
             self._session.cancelled = True
         self._set_status("Stopping scan… waiting for active connections to close.")
+
+    def _on_result_selected(self, result) -> None:
+        """Called when user clicks a row in the results table."""
+        self._detail_panel.show_result(result)
 
     def _run_scanner_thread(self) -> None:
         """

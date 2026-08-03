@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Callable, List, Optional
 
 from scanner.banner import grab_banner
+from scanner.probes import probe_port, HttpProbeResult
 from utils.config import CONFIG
 
 
@@ -43,6 +44,7 @@ class ScanResult:
         service       – Service name from the OS database (e.g. "http", "ssh")
         banner        – Raw banner text read from the port, or ""
         scan_time_ms  – Time taken to probe this port, in milliseconds
+        http_probe    – HttpProbeResult if an HTTP probe was run, else None
     """
     port: int
     ip: str
@@ -50,6 +52,7 @@ class ScanResult:
     service: str = ""
     banner: str = ""
     scan_time_ms: float = 0.0
+    http_probe: Optional[object] = None   # HttpProbeResult | None
 
     @property
     def is_open(self) -> bool:
@@ -235,14 +238,24 @@ class PortScanner:
             elapsed_ms = (time.perf_counter() - t_start) * 1000
 
             if err == 0:
-                # Port is open — look up service name and optionally grab banner
+                # Port is open — look up service name, banner, and HTTP probe
                 service = _get_service_name(port)
                 banner = ""
-                if self.grab_banners:
+                http_probe = None
+
+                # Run HTTP probe first for known web ports (gives richer info)
+                http_probe = probe_port(self.host, port, self.timeout)
+
+                # Fall back to raw banner if not an HTTP port or probe failed
+                if http_probe and http_probe.status_code:
+                    banner = http_probe.summary()
+                elif self.grab_banners:
                     banner = grab_banner(self.host, port, self.timeout)
+
                 return ScanResult(
                     port=port, ip=self.host, state="open",
-                    service=service, banner=banner, scan_time_ms=elapsed_ms,
+                    service=service, banner=banner,
+                    scan_time_ms=elapsed_ms, http_probe=http_probe,
                 )
             else:
                 # Connection actively refused — port is closed
